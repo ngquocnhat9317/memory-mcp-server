@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.5.0 (2026-12-24)
+
+### Added
+
+- `reasoning_start_session` returns `recent_sessions`: up to 3 sessions of the
+  same chat (`same_chat: true`, listed first) or the same project, whether or
+  not they were saved as memory, each with its conclusion or latest step.
+  Empty sessions and sessions already represented in `related_memories` are
+  left out. The field is omitted when there is nothing to show.
+- `get_usage_guide` returns `current_chat_sessions` in the same shape, so a
+  subagent can see the parent agent's session without opening one. The text
+  response carries them after the guide. "Same chat" means opened by the same
+  server process; it is off when the server runs from `/` or the home
+  directory.
+- `GUIDELINES.md` v10, the server instructions and the installable agent
+  snippet: subagents are read-only. They open no session, log no steps, and save or flag no memory;
+  they read the parent's session when they need context and return their
+  findings. The parent logs a step and passes its `session_id` before
+  delegating, and records what matters.
+
+### Changed
+
+- A git worktree now counts as its main repository, so work in a worktree
+  recalls the project's memories and is saved under the project. Memories and
+  sessions already stored under a worktree path are not rewritten; they stay
+  reachable through `memory_search` and `reasoning_find`.
+
+No migration, and no change to tool inputs.
+
+Design: [1.5.0 session context](docs/design/2026-12-24-spec-v1.5.0-session-context.md).
+
 ## 1.4.1 (2026-11-16)
 
 ### Fixed

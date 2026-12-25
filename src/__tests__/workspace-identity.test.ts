@@ -124,6 +124,41 @@ test("normalizeWorkspace trims and strips trailing separators (AC-1)", () => {
   assert.equal(normalizeWorkspace("  /proj/a//  "), "/proj/a");
 });
 
+test("a git worktree resolves to its main repository", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mms-worktree-")));
+  try {
+    const repo = path.join(dir, "repo");
+    const makeCheckout = (name: string, gitFile: string): string => {
+      const checkout = path.join(dir, name);
+      fs.mkdirSync(checkout, { recursive: true });
+      fs.writeFileSync(path.join(checkout, ".git"), gitFile);
+      return checkout;
+    };
+    fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
+
+    assert.equal(normalizeWorkspace(repo), repo);
+    assert.equal(
+      normalizeWorkspace(makeCheckout("wt-abs", `gitdir: ${repo}/.git/worktrees/wt-abs\n`)),
+      repo
+    );
+    assert.equal(
+      normalizeWorkspace(makeCheckout("wt-rel", "gitdir: ../repo/.git/worktrees/wt-rel\n")),
+      repo
+    );
+    const submodule = makeCheckout("sub", "gitdir: ../repo/.git/modules/sub\n");
+    assert.equal(normalizeWorkspace(submodule), submodule);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a deleted Claude worktree resolves from its path", () => {
+  assert.equal(normalizeWorkspace("/proj/a/.claude/worktrees/gone-1234"), "/proj/a");
+  assert.equal(normalizeWorkspace("/proj/a/.claude/worktrees/gone-1234/src"), "/proj/a");
+  const underHome = path.join(os.homedir(), ".claude", "worktrees", "x");
+  assert.equal(normalizeWorkspace(underHome), underHome);
+});
+
 test("getWorkspace precedence is explicit, then MEMORY_WORKSPACE, then cwd (AC-1)", () => {
   withEnv("MEMORY_WORKSPACE", "/env-ws", () => {
     assert.equal(getWorkspace("/explicit/"), "/explicit");

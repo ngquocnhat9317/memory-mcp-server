@@ -1,6 +1,6 @@
 # Architecture
 
-Version: 1.4.1
+Version: 1.5.0
 
 This document describes how `memory-mcp-server` is built, for contributors
 working inside this repository. For install/usage instructions see
@@ -103,13 +103,14 @@ Supporting modules used across layers:
 | `src/utils.ts` | Shared helpers: id generation, timestamps, error-response shaping, FTS term helpers, match excerpts, query-aware recall snippet |
 | `src/tools/memory.ts` | `memory_search`, `memory_get`, `memory_update`, `memory_record_usage_feedback` |
 | `src/tools/reasoning.ts` | `reasoning_start_session` (auto-recall, recalled-id recording, stale-session cleanup), `reasoning_add_step`, `reasoning_find`, `reasoning_complete_session` |
+| `src/tools/session-context.ts` | Remembers the sessions this server process opened; lists same-chat and same-project sessions for `reasoning_start_session` and `get_usage_guide` |
 | `src/tools/telemetry.ts` | Shared usage-event recording (`tool_usage_events` inserts) called by both `tools/memory.ts` and `tools/reasoning.ts`; owns the `MEMORY_TELEMETRY` gate for diagnostics events |
-| `src/tools/usage-guide.ts` | `get_usage_guide` — serves the versioned `GUIDELINES.md` content and records a telemetry event for the read |
+| `src/tools/usage-guide.ts` | `get_usage_guide` — serves the versioned `GUIDELINES.md` content plus the current chat's sessions, and records a telemetry event for the read |
 | `src/schemas/memory.ts` | zod input contracts for every `memory_*` tool |
 | `src/schemas/reasoning.ts` | zod input contracts for every `reasoning_*` tool |
 | `src/migrations/0001_initial.ts` … `0008_session_recalled_memory_ids.ts` | Individual, ordered schema migrations (see Section 5) |
 | `src/migrations/index.ts` | `runMigrations(db)` — applies pending migrations in order inside a transaction per migration, tracked in `schema_migrations` |
-| `src/__tests__/*` | Behavior-locking tests, one file per feature wave plus focused suites (`memory-tools`, `migrations`, `reasoning-audit-tools`, `reasoning-find`, `tool-surface`, `recall-snippet`, `recall-measurement`, and the recall eval suite `recall-eval` with its fixture in `fixtures/recall-eval-cases.ts`; `fixtures/memory-seed.ts` holds the seed helpers) |
+| `src/__tests__/*` | Behavior-locking tests, one file per feature wave plus focused suites (`memory-tools`, `migrations`, `reasoning-audit-tools`, `reasoning-find`, `tool-surface`, `recall-snippet`, `recall-measurement`, `session-context`, and the recall eval suite `recall-eval` with its fixture in `fixtures/recall-eval-cases.ts`; `fixtures/memory-seed.ts` holds the seed helpers) |
 
 ## 4. Data Flow
 
@@ -122,7 +123,8 @@ The typical task lifecycle, and where each step reads or writes the database:
    from `tool_usage_events` — see
    `related_memories` in the response), writes the recalled ids to
    `reasoning_sessions.recalled_memory_ids` (best-effort, only when something
-   was recalled), and **reads+writes** `reasoning_sessions` again to
+   was recalled), **reads** up to 3 sessions of the same chat or project for
+   `recent_sessions`, and **reads+writes** `reasoning_sessions` again to
    auto-abandon any `in_progress` session older than `MEMORY_SESSION_TTL_HOURS`
    (it writes the placeholder conclusion "auto-abandoned: stale session").
 2. **`reasoning_add_step(session_id, ...)`** (single or batched, up to 20 per
@@ -160,6 +162,14 @@ every memory. Candidate-pool priorities, blended-score weights and manual
 search/get behavior are unchanged; removing ineligible candidates can still
 change BM25 normalization and the final result order. See the
 [1.4.1 spec](design/2026-11-16-spec-v1.4.1-unknown-workspace-recall.md).
+
+Since 1.5.0 a session is "same chat" when this server process opened it: Claude
+Code runs one process per chat and shares it with the chat's subagents. The id
+list lives in memory only, and is ignored when the process runs from `/` or the
+home directory, where one process may serve several chats. Workspace paths are
+also mapped from a git worktree to its main repository before they are stored
+or compared. See the
+[1.5.0 spec](design/2026-12-24-spec-v1.5.0-session-context.md).
 
 Every tool call that isn't pure usage-feedback also **writes** one row to
 `tool_usage_events` when `MEMORY_TELEMETRY=on` (diagnostics only — never

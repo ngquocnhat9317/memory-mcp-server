@@ -42,6 +42,10 @@ whether the task looks like it needs memory.
 | "Tools aren't loaded yet" | Load them, don't skip the gate |
 | "I'll search directly instead" | `get_usage_guide` first — it defines when search vs. a reasoning session applies |
 
+- Subagent (another agent gave you this task)? Read-only: no session, steps,
+  memory or feedback, and the session rules below do not apply. If you need
+  context, read the parent's session once with `reasoning_find(session_id)`,
+  then return your findings to the parent.
 - Non-trivial task (multi-step, debugging, planning, trade-offs)?
   `reasoning_start_session` first — review the `related_memories` it
   returns before working; if one carries a `source`, read that session
@@ -49,6 +53,8 @@ whether the task looks like it needs memory.
   you don't have, `reasoning_find(query)` finds it.
 - Log steps with `reasoning_add_step` (batch mode is fine): what you
   checked, what you found, what you decided and why.
+- Delegating to a subagent? Log a step first, then put your `session_id` in
+  its prompt.
 - Always close with `reasoning_complete_session`; report helpful memories via
   `used_memory_ids`; pass `save_as_memory=true` for durable conclusions.
 - Never store secrets, tokens, or raw sensitive data.

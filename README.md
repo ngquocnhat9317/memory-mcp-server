@@ -112,7 +112,8 @@ or `memory_search`.
    full-text-searches the title against saved memories and returns
    `related_memories` in the response — ranked by relevance, workspace and
    recency; other projects' memories only when they match nearly the whole
-   title; nothing returned when nothing is relevant — warns about
+   title; nothing returned when nothing is relevant — lists the latest
+   sessions of the same chat or project as `recent_sessions`, warns about
    still-open sessions, and auto-abandons stale ones
    (`MEMORY_SESSION_TTL_HOURS`, default 24).
 2. **During the task** — the agent logs decisions and observations with
@@ -127,6 +128,14 @@ or `memory_search`.
 Agents learn the rules at runtime by calling `get_usage_guide`, which returns
 the versioned [GUIDELINES.md](./GUIDELINES.md).
 
+**Subagents** are read-only: they read the parent agent's session instead of
+opening their own, and leave recording to the parent.
+`get_usage_guide` lists the sessions already opened in the same chat, which the
+server recognises because Claude Code shares one server process between a chat
+and its subagents. This is off when the server runs from `/` or your home
+directory (desktop apps); there, the parent passes its `session_id` in the
+subagent's prompt.
+
 ## Configuration
 
 | Env var | Default | Purpose |
@@ -134,7 +143,7 @@ the versioned [GUIDELINES.md](./GUIDELINES.md).
 | `MEMORY_DB_PATH` | `~/.memory-mcp-server/memory.db` | SQLite database location |
 | `MEMORY_SESSION_TTL_HOURS` | `24` | Auto-abandon in_progress sessions older than this (`0` disables) |
 | `MEMORY_AUTO_RECALL_LIMIT` | `3` | Max related memories returned at session start (`0` disables) |
-| `MEMORY_WORKSPACE` | current working directory | Pins the workspace identity stamped on saved memories and used at recall time. Default: the server's working directory — but `/` and your home directory count as "unknown project". Agents should pass `workspace` (their project path) to `reasoning_start_session`; that overrides this |
+| `MEMORY_WORKSPACE` | current working directory | Pins the workspace identity stamped on saved memories and used at recall time. Default: the server's working directory — but `/` and your home directory count as "unknown project". Agents should pass `workspace` (their project path) to `reasoning_start_session`; that overrides this. A git worktree counts as its main repository |
 | `MEMORY_TELEMETRY` | `off` | Set `on` to record diagnostics events locally (searches, saves, recalls, latency) for SQL inspection. Usage feedback (`used_memory_ids`, `memory_record_usage_feedback`) is a learning signal, not diagnostics: it is always recorded locally, with this flag on or off |
 
 ### Shared vs project-scoped memory
@@ -196,6 +205,10 @@ whether the task looks like it needs memory.
 | "Tools aren't loaded yet" | Load them, don't skip the gate |
 | "I'll search directly instead" | `get_usage_guide` first — it defines when search vs. a reasoning session applies |
 
+- Subagent (another agent gave you this task)? Read-only: no session, steps,
+  memory or feedback, and the session rules below do not apply. If you need
+  context, read the parent's session once with `reasoning_find(session_id)`,
+  then return your findings to the parent.
 - Non-trivial task (multi-step, debugging, planning, trade-offs)?
   `reasoning_start_session` first — review the `related_memories` it
   returns before working; if one carries a `source`, read that session
@@ -203,6 +216,8 @@ whether the task looks like it needs memory.
   you don't have, `reasoning_find(query)` finds it.
 - Log steps with `reasoning_add_step` (batch mode is fine): what you
   checked, what you found, what you decided and why.
+- Delegating to a subagent? Log a step first, then put your `session_id` in
+  its prompt.
 - Always close with `reasoning_complete_session`; report helpful memories via
   `used_memory_ids`; pass `save_as_memory=true` for durable conclusions.
 - Never store secrets, tokens, or raw sensitive data.
@@ -219,13 +234,13 @@ whether the task looks like it needs memory.
 | `memory_get` | Fetch one memory by id |
 | `memory_update` | Update an existing memory |
 | `memory_record_usage_feedback` | Record whether recalled memory was useful |
-| `get_usage_guide` | Return the runtime usage guide |
+| `get_usage_guide` | Return the runtime usage guide, plus the sessions already opened in this chat |
 
 ### Reasoning tools
 
 | Tool | Purpose |
 | --- | --- |
-| `reasoning_start_session` | Open a session (auto-recall + stale cleanup) |
+| `reasoning_start_session` | Open a session (auto-recall + recent sessions + stale cleanup) |
 | `reasoning_add_step` | Append one step or a batch of steps |
 | `reasoning_find` | Find past sessions by query, or read one session's full trace |
 | `reasoning_complete_session` | Close a session; optional memory save + usage feedback |

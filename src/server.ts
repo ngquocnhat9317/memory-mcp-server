@@ -12,6 +12,7 @@ export const SERVER_INSTRUCTIONS = [
   "Core loop: reasoning_start_session at task start (skip for trivial one-step lookups); log pivotal steps with reasoning_add_step; always finish with reasoning_complete_session (conclusion + used_memory_ids).",
   "Every reasoning_add_step/complete_session call requires the session_id returned by reasoning_start_session.",
   "To recover earlier work your context does not contain, use reasoning_find.",
+  "Subagents are read-only here: no session, steps, memory or feedback. If you need context, read the parent's session once with reasoning_find (its session_id is in your prompt, or in current_chat_sessions from get_usage_guide), then return your findings to the parent.",
   "Saving a conclusion as memory is opt-in (save_as_memory=true); memory_mode='never' requires not_saved_reason.",
   "Tool schemas are the source of truth for parameter contracts. Never store secrets, tokens, or credentials.",
 ].join(" ");

@@ -351,8 +351,8 @@ test("get_usage_guide returns a stable versioned guide and records telemetry", a
       /tags describe topics[^.]*,\s+not projects/i
     );
     assert.deepEqual(result.structuredContent, {
-      guide_version: "2026-10-06.v9",
-      mcp_version: "1.4.1",
+      guide_version: "2026-12-24.v10",
+      mcp_version: "1.5.0",
       path: "GUIDELINES.md",
       format: "markdown",
       content: expectedGuide,
@@ -376,7 +376,7 @@ test("get_usage_guide returns a stable versioned guide and records telemetry", a
     assert.equal(event.tool_name, "get_usage_guide");
     assert.equal(event.operation_type, "guidance");
     assert.equal(event.access_type, "derived");
-    assert.equal(event.guidance_version, "2026-10-06.v9");
+    assert.equal(event.guidance_version, "2026-12-24.v10");
     assert.equal(event.agent_id, "agent-guide");
     assert.equal(event.client_name, "codex");
   } finally {

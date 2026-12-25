@@ -36,6 +36,11 @@ import {
   unquoteFtsTerm,
   wordPrefixPattern,
 } from "../utils.js";
+import {
+  AUTO_ABANDONED_CONCLUSION,
+  listRecentSessions,
+  rememberOpenedSession,
+} from "./session-context.js";
 import { recordToolUsageEvent, withTelemetry } from "./telemetry.js";
 
 function sessionRowToRecord(
@@ -139,9 +144,6 @@ interface RelatedMemoryRecord {
     created_at: string;
   };
 }
-
-/** Conclusion written by abandonStaleSessions; carries no searchable content. */
-const AUTO_ABANDONED_CONCLUSION = "auto-abandoned: stale session";
 
 function abandonStaleSessions(database: DatabaseSync, now: string): number {
   if (SESSION_TTL_HOURS <= 0) return 0;
@@ -337,6 +339,7 @@ Args:
 Returns: JSON with the new session's id (pass it to reasoning_add_step and reasoning_complete_session), plus:
   - workspace: the resolved project workspace for this session, or null when unknown (then workspace_warning explains how to fix it).
   - related_memories: up to a few saved memories relevant to the title, auto-recalled by the server — ranked by a blend of term coverage, text relevance, workspace and recency; memories from other projects appear only when they match nearly the whole title (user preferences excepted); weak matches are filtered out, so a short or empty list is normal. Review them before starting work; if one helps, report it later via used_memory_ids on reasoning_complete_session. Memories persisted from a past reasoning session carry a 'source' field ({session_id, session_title, created_at}); the source says which session produced the memory and when; read that session with reasoning_find(session_id) when the snippet is not enough.
+  - recent_sessions: up to 3 sessions of this chat (same_chat=true, first) or project, saved as memory or not, each with its conclusion or latest step. Read one in full with reasoning_find(session_id).
   - open_sessions / open_sessions_warning: other in_progress sessions. Close the ones you opened and finished; leave sessions you don't recognize alone (they may belong to another agent or run).
   - auto_abandoned_sessions: count of stale in_progress sessions the server just cleaned up, if any.
 
@@ -370,6 +373,11 @@ Examples:
             )
               ? result.structuredContent.related_memories.length
               : 0,
+            recent_session_count: Array.isArray(
+              result.structuredContent?.recent_sessions
+            )
+              ? result.structuredContent.recent_sessions.length
+              : 0,
             open_session_count: Array.isArray(
               result.structuredContent?.open_sessions
             )
@@ -393,6 +401,7 @@ Examples:
              VALUES (?, ?, ?, 'in_progress', NULL, ?, ?, ?)`
           )
           .run(id, params.title, params.agent_id ?? null, workspace, ts, ts);
+        rememberOpenedSession(id);
 
         const openSessions = activeDb
           .prepare(
@@ -418,6 +427,11 @@ Examples:
           }
         }
 
+        const recentSessions = listRecentSessions(activeDb, workspace, [
+          id,
+          ...relatedMemories.flatMap((memory) => memory.source?.session_id ?? []),
+        ]);
+
         const output = {
           session_id: id,
           title: params.title,
@@ -430,6 +444,9 @@ Examples:
               }
             : {}),
           related_memories: relatedMemories,
+          ...(recentSessions.length > 0
+            ? { recent_sessions: recentSessions }
+            : {}),
           ...(openSessions.length > 0
             ? {
                 open_sessions_warning: `You have ${openSessions.length} other in_progress session(s). Close the ones you opened and finished with reasoning_complete_session; leave sessions you don't recognize alone.`,
