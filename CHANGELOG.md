@@ -14,8 +14,8 @@
   response carries them after the guide. "Same chat" means opened by the same
   server process; it is off when the server runs from `/` or the home
   directory.
-- `GUIDELINES.md` v10 and the server instructions: subagents are
-  read-only. They open no session, log no steps, and save or flag no memory;
+- `GUIDELINES.md` v10, the server instructions and the installable agent
+  snippet: subagents are read-only. They open no session, log no steps, and save or flag no memory;
   they read the parent's session when they need context and return their
   findings. The parent logs a step and passes its `session_id` before
   delegating, and records what matters.

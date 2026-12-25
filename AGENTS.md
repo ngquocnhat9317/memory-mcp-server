@@ -109,6 +109,7 @@ for low real-world usage, use this standing threshold (owner decision,
 
 - `src/tools/memory.ts` — memory tools and usage feedback
 - `src/tools/reasoning.ts` — reasoning session tools and `reasoning_find`
+- `src/tools/session-context.ts` — same-chat and same-project session lists
 - `src/tools/telemetry.ts` — shared usage-event recording for memory/reasoning tools
 - `src/tools/usage-guide.ts` — `get_usage_guide`
 - `src/schemas/*` — input contracts
