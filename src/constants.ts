@@ -1,9 +1,10 @@
+import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
 /** Max characters returned in a single tool response before truncation. */
 export const CHARACTER_LIMIT = 25000;
-export const MCP_VERSION = "1.4.1";
+export const MCP_VERSION = "1.5.0";
 /**
  * Diagnostics-event recording is opt-in: set MEMORY_TELEMETRY=on to enable.
  * Read at call time so tests and long-lived processes can toggle it.
@@ -49,7 +50,27 @@ function stripTrailingSeparators(value: string): string {
 }
 
 /**
- * Normalizes a workspace path: trims it and strips trailing separators.
+ * Maps a git worktree to its main repository, so both count as one project.
+ * A worktree's `.git` is a file pointing at `<repo>/.git/worktrees/<name>`.
+ * Deleted Claude Code worktrees are recognised by their path instead.
+ */
+function resolveWorktree(value: string): string {
+  try {
+    const gitFile = fs.readFileSync(path.join(value, ".git"), "utf8");
+    const match = /^gitdir:\s*(.+)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(
+      gitFile.trim()
+    );
+    if (match) return path.resolve(value, match[1]);
+  } catch {
+    // Not a worktree, or no longer on disk.
+  }
+  const marker = value.search(/[\\/]\.claude[\\/]worktrees[\\/]/);
+  return marker > 0 ? value.slice(0, marker) : value;
+}
+
+/**
+ * Normalizes a workspace path: trims it, strips trailing separators and maps
+ * a git worktree to its main repository.
  * Returns null ("unknown") for values that cannot identify a project —
  * empty, "/", and the home directory. Desktop clients launch the server
  * from those, and treating them as a project merges unrelated projects.
@@ -60,8 +81,10 @@ export function normalizeWorkspace(
   if (!raw) return null;
   const value = stripTrailingSeparators(raw);
   if (value === "" || value === "/") return null;
-  if (value === stripTrailingSeparators(os.homedir())) return null;
-  return value;
+  const home = stripTrailingSeparators(os.homedir());
+  if (value === home) return null;
+  const root = resolveWorktree(value);
+  return root === home ? value : root;
 }
 
 /**

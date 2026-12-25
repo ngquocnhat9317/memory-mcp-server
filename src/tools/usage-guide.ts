@@ -6,6 +6,7 @@ import {
   MemoryGetUsageGuideInputSchema,
   type MemoryGetUsageGuideInput,
 } from "../schemas/memory.js";
+import { listRecentSessions } from "./session-context.js";
 import { withTelemetry } from "./telemetry.js";
 
 type ToolResponse = {
@@ -59,7 +60,7 @@ export function registerUsageGuideTool(
     {
       title: "Get Usage Guide",
       description:
-        `Return the versioned ${GUIDELINES_PATH} file that defines how an agent should use this MCP.`,
+        `Return the versioned ${GUIDELINES_PATH} file that defines how an agent should use this MCP, plus the sessions already opened in this chat.`,
       inputSchema: MemoryGetUsageGuideInputSchema.shape,
       annotations: {
         readOnlyHint: true,
@@ -92,6 +93,11 @@ export function registerUsageGuideTool(
                     typeof structured.content === "string"
                       ? structured.content.length
                       : 0,
+                  current_chat_session_count: Array.isArray(
+                    structured.current_chat_sessions
+                  )
+                    ? structured.current_chat_sessions.length
+                    : 0,
                 }
               : null,
           };
@@ -99,15 +105,25 @@ export function registerUsageGuideTool(
       },
       async (_params: MemoryGetUsageGuideInput) => {
         const guidelines = await readGuidelines();
+        const chatSessions = listRecentSessions(await databaseProvider(), null);
         const output = {
           guide_version: guidelines.guideVersion,
           mcp_version: MCP_VERSION,
           path: GUIDELINES_PATH,
           format: "markdown",
           content: guidelines.content,
+          ...(chatSessions.length > 0
+            ? { current_chat_sessions: chatSessions }
+            : {}),
         };
+        const chatSection =
+          chatSessions.length > 0
+            ? `\n## Current Chat Sessions\n\n${JSON.stringify(chatSessions, null, 2)}\n`
+            : "";
         return {
-          content: [{ type: "text" as const, text: guidelines.content }],
+          content: [
+            { type: "text" as const, text: guidelines.content + chatSection },
+          ],
           structuredContent: output,
         };
       }

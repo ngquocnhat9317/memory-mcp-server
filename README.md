@@ -112,7 +112,8 @@ or `memory_search`.
    full-text-searches the title against saved memories and returns
    `related_memories` in the response — ranked by relevance, workspace and
    recency; other projects' memories only when they match nearly the whole
-   title; nothing returned when nothing is relevant — warns about
+   title; nothing returned when nothing is relevant — lists the latest
+   sessions of the same chat or project as `recent_sessions`, warns about
    still-open sessions, and auto-abandons stale ones
    (`MEMORY_SESSION_TTL_HOURS`, default 24).
 2. **During the task** — the agent logs decisions and observations with
@@ -127,6 +128,14 @@ or `memory_search`.
 Agents learn the rules at runtime by calling `get_usage_guide`, which returns
 the versioned [GUIDELINES.md](./GUIDELINES.md).
 
+**Subagents** are read-only: they read the parent agent's session instead of
+opening their own, and leave recording to the parent.
+`get_usage_guide` lists the sessions already opened in the same chat, which the
+server recognises because Claude Code shares one server process between a chat
+and its subagents. This is off when the server runs from `/` or your home
+directory (desktop apps); there, the parent passes its `session_id` in the
+subagent's prompt.
+
 ## Configuration
 
 | Env var | Default | Purpose |
@@ -134,7 +143,7 @@ the versioned [GUIDELINES.md](./GUIDELINES.md).
 | `MEMORY_DB_PATH` | `~/.memory-mcp-server/memory.db` | SQLite database location |
 | `MEMORY_SESSION_TTL_HOURS` | `24` | Auto-abandon in_progress sessions older than this (`0` disables) |
 | `MEMORY_AUTO_RECALL_LIMIT` | `3` | Max related memories returned at session start (`0` disables) |
-| `MEMORY_WORKSPACE` | current working directory | Pins the workspace identity stamped on saved memories and used at recall time. Default: the server's working directory — but `/` and your home directory count as "unknown project". Agents should pass `workspace` (their project path) to `reasoning_start_session`; that overrides this |
+| `MEMORY_WORKSPACE` | current working directory | Pins the workspace identity stamped on saved memories and used at recall time. Default: the server's working directory — but `/` and your home directory count as "unknown project". Agents should pass `workspace` (their project path) to `reasoning_start_session`; that overrides this. A git worktree counts as its main repository |
 | `MEMORY_TELEMETRY` | `off` | Set `on` to record diagnostics events locally (searches, saves, recalls, latency) for SQL inspection. Usage feedback (`used_memory_ids`, `memory_record_usage_feedback`) is a learning signal, not diagnostics: it is always recorded locally, with this flag on or off |
 
 ### Shared vs project-scoped memory

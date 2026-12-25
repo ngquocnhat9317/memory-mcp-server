@@ -1,12 +1,25 @@
 # Memory MCP Guidelines
 
-Version: 2026-10-06.v9
+Version: 2026-12-24.v10
 
 This file is the single source of truth for how an agent should use this MCP.
 Tool schemas and descriptions are the source of truth for parameter contracts
 (required fields, types, enums); this guide covers policy — when and why.
 In short: a task's trace goes into a reasoning session; durable knowledge is
 the session's conclusion, saved by `reasoning_complete_session`.
+
+## Subagents
+
+- If you are a subagent (another agent gave you this task), this bullet is all
+  you need; skip the rest of the guide. Your use of this MCP is read-only: no
+  session, no steps, no saved memory, no feedback, unless your prompt asks for
+  it. If your prompt lacks context, read the parent's session once with
+  `reasoning_find(session_id)`; its id is in your prompt or in the
+  `current_chat_sessions` that `get_usage_guide` returns. Return your findings
+  to the parent, which records what matters.
+- If you delegate to a subagent: first log a step with the goal, what you know
+  so far and what is already ruled out, then put your `session_id` in the
+  prompt. Record what the subagent returns as a step of your own session.
 
 ## Moment 1 — Task Start
 
@@ -35,6 +48,10 @@ the session's conclusion, saved by `reasoning_complete_session`.
      is corrected or flagged, never deleted. A stale flag removes the memory
      from auto-recall until it is next corrected with `memory_update`; it
      stays reachable through `memory_search`.
+   - `recent_sessions`: the latest work in this chat (`same_chat: true`) or
+     project, saved as memory or not. Check it before you search: when one
+     continues your task, read it with `reasoning_find(session_id)`. An
+     `in_progress` one may belong to another agent; leave it open.
    - `open_sessions`: close the ones you opened and finished; leave the others
      alone. A closed session cannot be reopened: start a new one and name the
      old one in the title.
@@ -101,7 +118,7 @@ Always close the session with `reasoning_complete_session`:
 
 ## Tool Reference
 
-- `get_usage_guide`: this guide.
+- `get_usage_guide`: this guide, plus the sessions already opened in this chat.
 - `reasoning_start_session`, `reasoning_add_step`,
   `reasoning_complete_session`: the core loop above.
 - `reasoning_find`: find past sessions (`query`) or read one (`session_id`).

@@ -17,19 +17,10 @@ already state.
 | `1.3.2` | Guide-contract alignment: `GUIDELINES.md` synced with real tool contracts (`v5`→`v6`→`v7`), server-level `instructions` field, tool description clarity pass, new docs-consistency test; conflict-check and mark-step guidance tightened from soft suggestions to concrete triggers after telemetry showed near-zero adoption | *(no design spec — ad hoc; see `CHANGELOG.md`; tool-usage evidence in [2026-10-06-spec-v1.4.0-tool-surface-reduction.md](design/2026-10-06-spec-v1.4.0-tool-surface-reduction.md) §3.1)* |
 | `1.3.3` | Recall workspace identity + blended scoring on both recall surfaces — Option A in full: `workspace` parameter, `/`/home treated as unknown, cross-project gate with `preference` bypass, blended auto-recall score, stale-feedback exclusion, no lifeline; `memory_search` OR matching with a coverage floor and the same blended ranking computed in SQL (Option A′); recall eval base (WI-11, pulled forward from `1.4.0`) | [2026-10-05-spec-recall-workspace-identity.md](design/2026-10-05-spec-recall-workspace-identity.md), [2026-08-07-spec-zero-mem-inspired-recall.md](design/2026-08-07-spec-zero-mem-inspired-recall.md) §2 Option A / A′, eval cases in `src/__tests__/fixtures/recall-eval-cases.ts` (WI-11) |
 | `1.4.0` | Tool-surface reduction — 12 tools that were unused or never exploited removed (`tools/list` 27,484 → 16,223 characters, 9 tools), `reasoning_find` replaces the trace/session/step readers, migration `0007` drops `reasoning_step_marks`, recalled memory ids recorded per session (`0008`) with a documented used-rate query, query-aware recall snippet, stale/unsafe memories return to recall once corrected, `reasoning_find` results carry `workspace`, rank empty sessions last and match titles/conclusions by word prefix, `GUIDELINES.md` v9 | [2026-10-06-spec-v1.4.0-tool-surface-reduction.md](design/2026-10-06-spec-v1.4.0-tool-surface-reduction.md), [2026-10-06-v1.4.0-tool-surface-reduction.md](plans/2026-10-06-v1.4.0-tool-surface-reduction.md) |
+| `1.4.1` | Unknown-workspace recall — non-preference memories without a project must pass the cross-project threshold when the session knows its project; no new tool, schema or migration | [2026-11-16-spec-v1.4.1-unknown-workspace-recall.md](design/2026-11-16-spec-v1.4.1-unknown-workspace-recall.md) |
+| `1.5.0` | Session context — `recent_sessions` at session start, the parent's session visible to subagents through `get_usage_guide`, git worktrees counted as their main repository, `GUIDELINES.md` v10 subagent rule | [2026-12-24-spec-v1.5.0-session-context.md](design/2026-12-24-spec-v1.5.0-session-context.md) |
 
 ## Planned / Next
-
-### `1.4.1`
-
-Ready for release on **2026-11-16** after implementation and review passed
-(163/163 tests). Publication is pending; move this entry to Shipped after
-the release workflow completes. Unknown-workspace
-non-preference memories use the existing cross-project recall threshold
-when the session knows its project. Home memories, preferences and unknown
-session workspaces keep the base floor. No new tool, schema or migration;
-manual search/get and score weights are unchanged. See the
-[1.4.1 spec](design/2026-11-16-spec-v1.4.1-unknown-workspace-recall.md).
 
 **`1.3.3` is the last `1.3.x` release** — there is no `1.3.4` or `1.3.5`.
 The work once planned for `1.3.5` was resolved elsewhere: WI-11 shipped in
